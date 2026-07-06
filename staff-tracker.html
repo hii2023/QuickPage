@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Staff & Cash Tracker</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    background: #f5f6f8;
+    color: #1f2430;
+  }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 18px 14px 60px; }
+
+  /* ---- HOME ---- */
+  #home h1 { font-size: 19px; margin: 4px 0 2px; }
+  #home .date { color: #9ca3af; font-size: 12px; margin-bottom: 16px; }
+  .grid4 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .tile {
+    background: #fff; border: 1px solid #e5e7eb; border-radius: 16px;
+    padding: 20px 14px; text-align: center; cursor: pointer; user-select: none;
+    transition: transform .06s ease;
+  }
+  .tile:active { transform: scale(.96); }
+  .tile .icon { font-size: 32px; }
+  .tile .title { font-size: 14px; font-weight: 600; margin-top: 8px; }
+  .tile .metric { font-size: 20px; font-weight: 700; margin-top: 6px; }
+  .tile.blue .metric { color: #2563eb; }
+  .tile.red .metric { color: #dc2626; }
+  .tile.green .metric { color: #15803d; }
+  .tile.amber .metric { color: #b45309; }
+
+  /* ---- SECTION SHELL ---- */
+  .section { display: none; }
+  .section.active { display: block; }
+  .sec-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .back {
+    width: 38px; height: 38px; border-radius: 50%; border: none; background: #fff;
+    border: 1px solid #e5e7eb; font-size: 18px; cursor: pointer; flex-shrink: 0;
+  }
+  .sec-head h2 { font-size: 17px; margin: 0; }
+
+  .bigbtns { display: flex; gap: 10px; margin-bottom: 14px; }
+  .bigbtn {
+    flex: 1; padding: 16px 8px; border-radius: 14px; border: none; color: #fff;
+    font-size: 14px; font-weight: 600; cursor: pointer; display: flex; flex-direction: column;
+    align-items: center; gap: 4px;
+  }
+  .bigbtn .e { font-size: 22px; }
+  .bigbtn.g1 { background: #15803d; }
+  .bigbtn.g2 { background: #dc2626; }
+  .bigbtn.g3 { background: #2563eb; }
+  .bigbtn.g4 { background: #b45309; }
+
+  .balance-hero { text-align: center; background: #fff; border: 1px solid #e5e7eb; border-radius: 16px; padding: 18px; margin-bottom: 14px; }
+  .balance-hero .lbl { font-size: 12px; color: #9ca3af; }
+  .balance-hero .num { font-size: 30px; font-weight: 700; margin-top: 4px; }
+
+  /* quick form (inline, hidden until a bigbtn is tapped) */
+  .quickform {
+    display: none; background: #fff; border: 1px solid #e5e7eb; border-radius: 14px;
+    padding: 14px; margin-bottom: 14px;
+  }
+  .quickform.open { display: block; }
+  .qrow { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+  .qrow input, .qrow select {
+    flex: 1; min-width: 90px; padding: 12px 10px; border: 1px solid #d1d5db; border-radius: 10px; font-size: 15px;
+  }
+  .qsave { width: 100%; padding: 13px; border: none; border-radius: 10px; background: #111827; color: #fff; font-size: 15px; font-weight: 600; cursor: pointer; }
+
+  /* staff chips - one tap logs */
+  .chiprow { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .staffchip {
+    padding: 10px 16px; border-radius: 999px; background: #fff; border: 1px solid #e5e7eb;
+    font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  .staffchip.sel { background: #111827; color: #fff; border-color: #111827; }
+  .addchip { background: #eef2ff; color: #3730a3; border-color: #eef2ff; }
+  .statusbar { display: none; gap: 8px; margin-bottom: 14px; }
+  .statusbar.open { display: flex; }
+  .statusbtn { flex: 1; padding: 14px 4px; border: none; border-radius: 12px; color: #fff; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .statusbtn.present { background: #15803d; }
+  .statusbtn.absent { background: #dc2626; }
+  .statusbtn.leave { background: #b45309; }
+
+  /* list rows */
+  .listbox { background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; overflow: hidden; }
+  .row { display: flex; align-items: center; justify-content: space-between; padding: 13px 14px; border-bottom: 1px solid #f0f1f3; font-size: 14px; }
+  .row:last-child { border-bottom: none; }
+  .row .left { display: flex; align-items: center; gap: 10px; }
+  .row .left .e { font-size: 18px; }
+  .row .main { font-weight: 600; }
+  .row .sub { font-size: 12px; color: #9ca3af; }
+  .row .amt { font-weight: 700; }
+  .row .amt.pos { color: #15803d; }
+  .row .amt.neg { color: #dc2626; }
+  .row .x { border: none; background: none; color: #cbd5e1; font-size: 18px; cursor: pointer; padding: 4px 6px; }
+  .pill { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+  .pill.unpaid { background: #fee2e2; color: #b91c1c; }
+  .pill.paid { background: #dcfce7; color: #15803d; }
+  .empty { text-align: center; color: #9ca3af; font-size: 13px; padding: 24px 10px; }
+  .check { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #d1d5db; flex-shrink: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 13px; }
+  .check.done { background: #15803d; border-color: #15803d; color: #fff; }
+  .task-text.done { text-decoration: line-through; color: #9ca3af; }
+
+  .backup-link { display: block; text-align: center; margin-top: 18px; font-size: 12px; color: #9ca3af; background: none; border: none; cursor: pointer; width: 100%; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- HOME -->
+  <div id="home">
+    <h1>Staff & Cash Tracker</h1>
+    <div class="date" id="todayLabel"></div>
+    <div class="grid4">
+      <div class="tile blue" onclick="openSection('attendance')">
+        <div class="icon">🗓️</div>
+        <div class="title">Attendance & Leave</div>
+        <div class="metric" id="tileLeave">0 on leave</div>
+      </div>
+      <div class="tile red" onclick="openSection('billpay')">
+        <div class="icon">🧾</div>
+        <div class="title">Bills & Payments</div>
+        <div class="metric" id="tileBills">₹0 due</div>
+      </div>
+      <div class="tile green" onclick="openSection('cash')">
+        <div class="icon">💰</div>
+        <div class="title">Cash Collection</div>
+        <div class="metric" id="tileCash">₹0</div>
+      </div>
+      <div class="tile amber" onclick="openSection('actions')">
+        <div class="icon">✅</div>
+        <div class="title">Actions</div>
+        <div class="metric" id="tileActions">0 open</div>
+      </div>
+    </div>
+    <button class="backup-link" onclick="exportBackup()">Download backup copy</button>
+  </div>
+
+  <!-- ATTENDANCE -->
+  <div class="section" id="sec-attendance">
+    <div class="sec-head"><button class="back" onclick="goHome()">←</button><h2>Attendance & Leave</h2></div>
+    <div class="chiprow" id="staffChips"></div>
+    <div class="statusbar" id="statusBar">
+      <button class="statusbtn present" onclick="mark('Present')">✓ Present</button>
+      <button class="statusbtn absent" onclick="mark('Absent')">✕ Absent</button>
+      <button class="statusbtn leave" onclick="mark('Leave')">📅 Leave</button>
+    </div>
+    <div class="listbox" id="attList"></div>
+  </div>
+
+  <!-- BILLS & PAYMENTS -->
+  <div class="section" id="sec-billpay">
+    <div class="sec-head"><button class="back" onclick="goHome()">←</button><h2>Bills & Payments</h2></div>
+    <div class="bigbtns">
+      <button class="bigbtn g2" onclick="toggleForm('billForm')"><span class="e">🧾</span>Add Bill</button>
+      <button class="bigbtn g1" onclick="toggleForm('payForm')"><span class="e">💵</span>Add Payment</button>
+    </div>
+    <div class="quickform" id="billForm">
+      <div class="qrow"><input id="billVendor" placeholder="Vendor name"></div>
+      <div class="qrow">
+        <input type="number" id="billAmount" placeholder="Amount ₹">
+        <input type="date" id="billDue">
+      </div>
+      <button class="qsave" onclick="addBill()">Save bill</button>
+    </div>
+    <div class="quickform" id="payForm">
+      <div class="qrow">
+        <select id="payType"><option>Received</option><option>Paid</option></select>
+        <input id="payParty" placeholder="From / to whom">
+      </div>
+      <div class="qrow">
+        <input type="number" id="payAmount" placeholder="Amount ₹">
+        <select id="payMethod"><option>Cash</option><option>UPI</option><option>Bank</option></select>
+      </div>
+      <button class="qsave" onclick="addPayment()">Save payment</button>
+    </div>
+    <div class="listbox" id="billPayList"></div>
+  </div>
+
+  <!-- CASH -->
+  <div class="section" id="sec-cash">
+    <div class="sec-head"><button class="back" onclick="goHome()">←</button><h2>Cash Collection</h2></div>
+    <div class="balance-hero"><div class="lbl">Current balance</div><div class="num" id="cashBalance">₹0</div></div>
+    <div class="bigbtns">
+      <button class="bigbtn g1" onclick="toggleForm('cashInForm')"><span class="e">＋</span>Cash In</button>
+      <button class="bigbtn g2" onclick="toggleForm('cashOutForm')"><span class="e">－</span>Cash Out</button>
+    </div>
+    <div class="quickform" id="cashInForm">
+      <div class="qrow">
+        <input type="number" id="cashInAmount" placeholder="Amount ₹">
+        <input id="cashInDesc" placeholder="e.g. Daily collection">
+      </div>
+      <button class="qsave" onclick="addCash('In')">Save</button>
+    </div>
+    <div class="quickform" id="cashOutForm">
+      <div class="qrow">
+        <input type="number" id="cashOutAmount" placeholder="Amount ₹">
+        <input id="cashOutDesc" placeholder="e.g. Supplies">
+      </div>
+      <button class="qsave" onclick="addCash('Out')">Save</button>
+    </div>
+    <div class="listbox" id="cashList"></div>
+  </div>
+
+  <!-- ACTIONS -->
+  <div class="section" id="sec-actions">
+    <div class="sec-head"><button class="back" onclick="goHome()">←</button><h2>Actions</h2></div>
+    <div class="quickform open">
+      <div class="qrow"><input id="actTask" placeholder="What needs doing?"></div>
+      <button class="qsave" onclick="addAction()">Add action</button>
+    </div>
+    <div class="listbox" id="actList"></div>
+  </div>
+
+</div>
+
+<script>
+const STORAGE_KEY = 'staffTrackerData_v2';
+const todayStr = () => new Date().toISOString().slice(0,10);
+const fmtMoney = n => '₹' + Number(n||0).toLocaleString('en-IN');
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+
+let state = loadState();
+let selectedStaff = null;
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+    // migrate from v1 if present
+    const old = localStorage.getItem('staffTrackerData_v1');
+    if (old) return JSON.parse(old);
+  } catch(e) {}
+  return { staff: [], attendance: [], bills: [], payments: [], cash: [], actions: [] };
+}
+function saveState() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); renderTiles(); }
+
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+// ---- Navigation ----
+function openSection(name) {
+  document.getElementById('home').style.display = 'none';
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.getElementById('sec-' + name).classList.add('active');
+  window.scrollTo(0,0);
+}
+function goHome() {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.getElementById('home').style.display = 'block';
+  window.scrollTo(0,0);
+}
+function toggleForm(id) {
+  const el = document.getElementById(id);
+  const wasOpen = el.classList.contains('open');
+  document.querySelectorAll('.quickform').forEach(f => { if (!f.classList.contains('open') || f !== el) {} });
+  el.classList.toggle('open', !wasOpen);
+}
+
+// ---- Attendance (one-tap) ----
+function renderStaffChips() {
+  const box = document.getElementById('staffChips');
+  let html = state.staff.map(s =>
+    `<div class="staffchip ${selectedStaff===s.id?'sel':''}" onclick="selectStaff('${s.id}')">${escapeHtml(s.name)}</div>`
+  ).join('');
+  html += `<div class="staffchip addchip" onclick="promptAddStaff()">+ Add</div>`;
+  box.innerHTML = html;
+}
+function promptAddStaff() {
+  const name = prompt('Staff name:');
+  if (name && name.trim()) {
+    state.staff.push({ id: uid(), name: name.trim() });
+    saveState(); renderStaffChips();
+  }
+}
+function selectStaff(id) {
+  selectedStaff = id;
+  renderStaffChips();
+  document.getElementById('statusBar').classList.add('open');
+}
+function mark(status) {
+  if (!selectedStaff) return;
+  state.attendance.push({ id: uid(), staffId: selectedStaff, date: todayStr(), status });
+  saveState(); renderAttendanceList();
+  document.getElementById('statusBar').classList.remove('open');
+  selectedStaff = null;
+  renderStaffChips();
+}
+function deleteAttendance(id) {
+  state.attendance = state.attendance.filter(a => a.id !== id);
+  saveState(); renderAttendanceList();
+}
+function renderAttendanceList() {
+  const rows = [...state.attendance].sort((a,b) => b.date.localeCompare(a.date)).slice(0, 20);
+  const box = document.getElementById('attList');
+  if (!rows.length) { box.innerHTML = '<div class="empty">No entries yet. Tap a name above, then Present / Absent / Leave.</div>'; return; }
+  const icon = { Present:'✓', Absent:'✕', Leave:'📅' };
+  box.innerHTML = rows.map(a => {
+    const staff = state.staff.find(s => s.id === a.staffId);
+    return `<div class="row">
+      <div class="left"><span class="e">${icon[a.status]||''}</span>
+        <div><div class="main">${staff?escapeHtml(staff.name):'(removed)'}</div><div class="sub">${a.date} · ${a.status}</div></div>
+      </div>
+      <button class="x" onclick="deleteAttendance('${a.id}')">×</button>
+    </div>`;
+  }).join('');
+}
+
+// ---- Bills ----
+function addBill() {
+  const vendor = document.getElementById('billVendor').value.trim();
+  const amount = parseFloat(document.getElementById('billAmount').value) || 0;
+  const due = document.getElementById('billDue').value || todayStr();
+  if (!vendor || amount <= 0) { alert('Enter vendor and amount.'); return; }
+  state.bills.push({ id: uid(), vendor, amount, due, status: 'Unpaid' });
+  document.getElementById('billVendor').value = '';
+  document.getElementById('billAmount').value = '';
+  document.getElementById('billForm').classList.remove('open');
+  saveState(); renderBillPayList();
+}
+function toggleBill(id) {
+  const b = state.bills.find(x => x.id === id);
+  if (b) b.status = b.status === 'Unpaid' ? 'Paid' : 'Unpaid';
+  saveState(); renderBillPayList();
+}
+function deleteBill(id) { state.bills = state.bills.filter(b => b.id !== id); saveState(); renderBillPayList(); }
+
+// ---- Payments ----
+function addPayment() {
+  const type = document.getElementById('payType').value;
+  const party = document.getElementById('payParty').value.trim();
+  const amount = parseFloat(document.getElementById('payAmount').value) || 0;
+  const method = document.getElementById('payMethod').value;
+  if (!party || amount <= 0) { alert('Enter name and amount.'); return; }
+  state.payments.push({ id: uid(), type, party, amount, method, date: todayStr() });
+  document.getElementById('payParty').value = '';
+  document.getElementById('payAmount').value = '';
+  document.getElementById('payForm').classList.remove('open');
+  saveState(); renderBillPayList();
+}
+function deletePayment(id) { state.payments = state.payments.filter(p => p.id !== id); saveState(); renderBillPayList(); }
+
+function renderBillPayList() {
+  const items = [
+    ...state.bills.map(b => ({ kind:'bill', date:b.due, ...b })),
+    ...state.payments.map(p => ({ kind:'payment', date:p.date, ...p }))
+  ].sort((a,b) => b.date.localeCompare(a.date));
+  const box = document.getElementById('billPayList');
+  if (!items.length) { box.innerHTML = '<div class="empty">No bills or payments yet.</div>'; return; }
+  box.innerHTML = items.map(it => {
+    if (it.kind === 'bill') {
+      return `<div class="row">
+        <div class="left"><span class="e">🧾</span>
+          <div><div class="main">${escapeHtml(it.vendor)}</div><div class="sub">${it.due}</div></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="amt neg">${fmtMoney(it.amount)}</span>
+          <span class="pill ${it.status.toLowerCase()}" onclick="toggleBill('${it.id}')" style="cursor:pointer">${it.status}</span>
+          <button class="x" onclick="deleteBill('${it.id}')">×</button>
+        </div>
+      </div>`;
+    }
+    const isIn = it.type === 'Received';
+    return `<div class="row">
+      <div class="left"><span class="e">${isIn?'💵':'💸'}</span>
+        <div><div class="main">${escapeHtml(it.party)}</div><div class="sub">${it.date} · ${it.method}</div></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <span class="amt ${isIn?'pos':'neg'}">${isIn?'+':'-'}${fmtMoney(it.amount)}</span>
+        <button class="x" onclick="deletePayment('${it.id}')">×</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ---- Cash ----
+function addCash(type) {
+  const amtId = type === 'In' ? 'cashInAmount' : 'cashOutAmount';
+  const descId = type === 'In' ? 'cashInDesc' : 'cashOutDesc';
+  const formId = type === 'In' ? 'cashInForm' : 'cashOutForm';
+  const amount = parseFloat(document.getElementById(amtId).value) || 0;
+  const desc = document.getElementById(descId).value.trim() || (type === 'In' ? 'Collection' : 'Expense');
+  if (amount <= 0) { alert('Enter an amount.'); return; }
+  state.cash.push({ id: uid(), date: todayStr(), type, desc, amount });
+  document.getElementById(amtId).value = '';
+  document.getElementById(descId).value = '';
+  document.getElementById(formId).classList.remove('open');
+  saveState(); renderCashList();
+}
+function deleteCash(id) { state.cash = state.cash.filter(c => c.id !== id); saveState(); renderCashList(); }
+function renderCashList() {
+  const cashIn = state.cash.filter(c => c.type==='In').reduce((s,c)=>s+Number(c.amount),0);
+  const cashOut = state.cash.filter(c => c.type==='Out').reduce((s,c)=>s+Number(c.amount),0);
+  document.getElementById('cashBalance').textContent = fmtMoney(cashIn - cashOut);
+  const rows = [...state.cash].sort((a,b) => b.date.localeCompare(a.date)).slice(0, 20);
+  const box = document.getElementById('cashList');
+  if (!rows.length) { box.innerHTML = '<div class="empty">No cash entries yet.</div>'; return; }
+  box.innerHTML = rows.map(c => `<div class="row">
+    <div class="left"><span class="e">${c.type==='In'?'💰':'📤'}</span>
+      <div><div class="main">${escapeHtml(c.desc)}</div><div class="sub">${c.date}</div></div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <span class="amt ${c.type==='In'?'pos':'neg'}">${c.type==='In'?'+':'-'}${fmtMoney(c.amount)}</span>
+      <button class="x" onclick="deleteCash('${c.id}')">×</button>
+    </div>
+  </div>`).join('');
+}
+
+// ---- Actions ----
+function addAction() {
+  const task = document.getElementById('actTask').value.trim();
+  if (!task) return;
+  state.actions.push({ id: uid(), task, status: 'Open' });
+  document.getElementById('actTask').value = '';
+  saveState(); renderActionsList();
+}
+function toggleAction(id) {
+  const a = state.actions.find(x => x.id === id);
+  if (a) a.status = a.status === 'Open' ? 'Done' : 'Open';
+  saveState(); renderActionsList();
+}
+function deleteAction(id) { state.actions = state.actions.filter(a => a.id !== id); saveState(); renderActionsList(); }
+function renderActionsList() {
+  const rows = [...state.actions].sort((a,b) => (a.status==='Open'?0:1) - (b.status==='Open'?0:1));
+  const box = document.getElementById('actList');
+  if (!rows.length) { box.innerHTML = '<div class="empty">No actions yet. Add one above.</div>'; return; }
+  box.innerHTML = rows.map(a => `<div class="row">
+    <div class="left">
+      <div class="check ${a.status==='Done'?'done':''}" onclick="toggleAction('${a.id}')">${a.status==='Done'?'✓':''}</div>
+      <div class="main task-text ${a.status==='Done'?'done':''}">${escapeHtml(a.task)}</div>
+    </div>
+    <button class="x" onclick="deleteAction('${a.id}')">×</button>
+  </div>`).join('');
+}
+
+// ---- Home tiles ----
+function renderTiles() {
+  const ym = todayStr().slice(0,7);
+  const onLeaveToday = state.attendance.filter(a => a.status==='Leave' && a.date===todayStr()).length;
+  document.getElementById('tileLeave').textContent = onLeaveToday + ' on leave today';
+
+  const outstanding = state.bills.filter(b => b.status==='Unpaid').reduce((s,b)=>s+Number(b.amount),0);
+  document.getElementById('tileBills').textContent = fmtMoney(outstanding) + ' due';
+
+  const cashIn = state.cash.filter(c=>c.type==='In').reduce((s,c)=>s+Number(c.amount),0);
+  const cashOut = state.cash.filter(c=>c.type==='Out').reduce((s,c)=>s+Number(c.amount),0);
+  document.getElementById('tileCash').textContent = fmtMoney(cashIn-cashOut);
+
+  const openActions = state.actions.filter(a=>a.status==='Open').length;
+  document.getElementById('tileActions').textContent = openActions + ' open';
+}
+
+function exportBackup() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'staff-tracker-backup-' + todayStr() + '.json';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// ---- Init ----
+document.getElementById('todayLabel').textContent = new Date().toLocaleDateString('en-IN', { day:'numeric', month:'long', year:'numeric' });
+renderStaffChips();
+renderAttendanceList();
+renderBillPayList();
+renderCashList();
+renderActionsList();
+renderTiles();
+</script>
+</body>
+</html>
